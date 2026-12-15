@@ -1,0 +1,2 @@
+#pragma once
+#define XPAR_XGPIOPS_1_BASEADDR 0xF1020000U
