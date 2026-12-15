@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 xsdb() {
-    timeout 150 scripts/tools.sh xsdb scripts/boot.tcl "$@"
+    # XSDB's interactive wrapper can suspend a timed batch command on a TTY.
+    timeout 150 scripts/tools.sh xsdb scripts/boot.tcl "$@" </dev/null
 }
 
 if [[ ${1:-} == --list ]]; then
@@ -34,8 +35,18 @@ if [[ -e /sys/module/ami || -L $dev.0/driver || -L $dev.1/driver ]]; then
     exit 1
 fi
 bridge=$(dirname "$(readlink -e "$dev.0")")
-[[ -e $bridge/rescan && $(dirname "$(readlink -e "$dev.1")") == "$bridge" ]] ||
+rescan="$bridge/pci_bus/${slot%:*}/rescan"
+[[ -e $rescan && $(dirname "$(readlink -e "$dev.1")") == "$bridge" ]] ||
     { echo "Cannot identify the upstream PCIe bridge." >&2; exit 1; }
+
+# A legacy AVED installation can auto-bind its old driver on rescan.
+# Optionally load a matching, locally built AMR module for this boot.
+if [[ -n ${AMI_MODULE:-} ]]; then
+    [[ -f $AMI_MODULE && $(modinfo -F name "$AMI_MODULE") == ami &&
+       $(modinfo -F version "$AMI_MODULE") == 3.0.0 &&
+       $(modinfo -F vermagic "$AMI_MODULE") == "$(uname -r) "* ]] ||
+        { echo "Expected an AMI 3.0.0 module for this kernel." >&2; exit 1; }
+fi
 
 make verify
 xsdb check "$cable"
@@ -45,9 +56,16 @@ trap 'echo "Load interrupted. Check the card before rescanning $bridge. A cold p
 for fn in 1 0; do
     echo 1 | sudo tee "$dev.$fn/remove" >/dev/null
 done
+if [[ -n ${AMI_MODULE:-} ]]; then
+    sudo insmod "$AMI_MODULE"
+fi
 xsdb boot "$cable" "$slot" | tee "build/boot-$(date +%s).log"
 sleep 5
-echo 1 | sudo tee "$bridge/rescan" >/dev/null
+for attempt in {1..10}; do
+    echo 1 | sudo tee "$rescan" >/dev/null
+    if [[ -e $dev.0 && -e $dev.1 ]]; then break; fi
+    sleep 1
+done
 trap - ERR
 check_pair
 echo "Both PCIe functions returned. Check the four ACT lights."

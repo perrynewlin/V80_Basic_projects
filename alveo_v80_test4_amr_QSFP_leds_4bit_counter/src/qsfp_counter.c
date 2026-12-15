@@ -16,10 +16,11 @@
 #define OUTPUT_EN    (XGPIOPS_OUTEN_OFFSET + XGPIOPS_REG_MASK_OFFSET)
 #define LED_MASK     0x7777U
 #define GREEN_ON     0x2222U
-#define STEP_TICKS   pdMS_TO_TICKS(100U)
+#define STEP_MS      20U
+#define STEP_TICKS   pdMS_TO_TICKS(STEP_MS)
 
-_Static_assert(STEP_TICKS > 0 && STEP_TICKS * 10U == configTICK_RATE_HZ,
-               "The FreeRTOS tick rate must represent 100 ms exactly");
+_Static_assert(STEP_TICKS > 0 && STEP_TICKS * 1000U == STEP_MS * configTICK_RATE_HZ,
+               "The FreeRTOS tick rate must represent the LED period exactly");
 
 static void display(uint32_t count)
 {

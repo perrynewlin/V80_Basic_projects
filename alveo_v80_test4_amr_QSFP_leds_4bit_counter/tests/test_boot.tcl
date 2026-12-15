@@ -11,6 +11,14 @@ proc jtag {args} {
 }
 proc targets {arg} {
     if {$arg eq "-target-properties"} {
+        if {$::scenario eq "late_dpc" && [incr ::scans] < 4} {
+            return {{name XCV80 jtag_cable_serial ABC target_id 6}}
+        }
+        if {$::scenario eq "ambiguous"} {
+            return {{name XCV80 jtag_cable_serial ABC target_id 6}
+                    {name DPC target_ctx port-ABC-14d2f093-01 target_id 5}
+                    {name DPC target_ctx port-ABC-14d2f093-02 target_id 7}}
+        }
         return {{name DPC target_ctx port-ABC-14d2f093-01 target_id 5}
                 {name XCV80 jtag_cable_serial ABC target_id 6}}
     }
@@ -51,11 +59,14 @@ proc glob {args} {
 foreach {scenario expected pattern} {
     inventory {} {}
     wrong_cable {} {*not known*}
+    ambiguous {} {*Expected one DPC*}
+    late_dpc {write write reset program} {}
     attached {} {*still attached*}
     bad_readback {write write} {*did not latch*}
     busy {write write reset} {*Timed out*}
     success {write write reset program} {}
 } {
+    set scans 0
     set regs {0xf1260204 0x888 0xf1260200 0x8108 0xf1110004 1}
     set events {}
     set action [expr {$scenario eq "inventory" ? "check" : "boot"}]

@@ -7,6 +7,7 @@
 
 /* Start just before a tick wrap. Track elapsed time independently of the DUT. */
 static const uint32_t origin = UINT32_MAX - 249U;
+static const uint32_t step_ms = 20U;
 static uint32_t elapsed, writes, critical;
 static uint32_t latch = 0x03A59999U;
 static uint32_t direction = 0x01028800U, enable = 0x02010088U;
@@ -18,20 +19,21 @@ TickType_t xTaskGetTickCount(void) { return origin + elapsed; }
 int xTaskDelayUntil(TickType_t *last, TickType_t ticks)
 {
     assert(!critical && writes >= 3);
-    assert(ticks == 100U);
-    uint32_t next = (elapsed / 100U + 1U) * 100U;
+    assert(ticks == step_ms);
+    uint32_t step = elapsed / step_ms + 1U;
+    uint32_t next = step * step_ms;
     *last += ticks;
     assert(*last == origin + next);
-    if (next == 3300U) {
+    if (step == 33U) {
         assert(writes == 35U); /* Initial latch and two config writes + 32 steps. */
     }
-    if (next == 5000U) {
+    if (step == 50U) {
         assert(writes == 50U); /* Two expired states were skipped during the stall. */
-        puts("PASS: 100 ms steps, 0..15 twice, tick wrap, late wakes and GPIO isolation");
+        puts("PASS: 20 ms steps, 0..15 twice, tick wrap, late wakes and GPIO isolation");
         exit(EXIT_SUCCESS);
     }
     /* 7 ms of jitter, then a longer stall. Both must preserve the schedule. */
-    elapsed = next + (next == 3300U ? 7U : next == 3600U ? 251U : 0U);
+    elapsed = next + (step == 33U ? 7U : step == 36U ? 51U : 0U);
     return 1;
 }
 
@@ -62,7 +64,7 @@ void XGpioPs_WriteReg(uint32_t base, uint32_t offset, uint32_t data)
         unsigned count = 0;
         for (unsigned i = 0; i < 4; ++i)
             count |= ((latch >> (mio[i] - 26)) & 1U) << i;
-        assert(count == elapsed / 100U % 16U);
+        assert(count == elapsed / step_ms % 16U);
     }
     writes++;
 }

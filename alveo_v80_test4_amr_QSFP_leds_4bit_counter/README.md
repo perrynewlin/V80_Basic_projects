@@ -1,6 +1,6 @@
 # Alveo V80 • 4-bit QSFP LED counter
 
-Four QSFP activity lights count from 0 to 15 in **100 ms steps**. The pattern repeats every **1.6 seconds** without a host timer or QSFP modules.
+Four QSFP activity lights count from 0 to 15 in **20 ms steps**. The pattern repeats every **320 ms** without a host timer or QSFP modules.
 
 ## Build from a fresh clone
 
@@ -20,13 +20,15 @@ The first build uses one Vivado job and peaked near 12.5 GB here. On a 16 GB PC,
 
 This resets the card. Stop workloads, connect the V80 USB JTAG cable and start `"$AMD_ROOT/Vivado/bin/hw_server"` in another terminal. Use the PF0 address and cable serial for the **same card**.
 
+If Linux normally loads a legacy AVED driver, run `export AMI_MODULE=/absolute/path/to/ami.ko` first. Use AMI 3.0.0 built for the running kernel. The loader uses it temporarily.
+
 ```bash
 ./scripts/load.sh --list
 sudo modprobe -r ami    # only if loaded and unused
 ./scripts/load.sh 0000:41:00.0 YOUR_CABLE_SERIAL   # replace both values
 ```
 
-The loader checks the V80 PCIe pair (`10ee:50b4/50b5`), removes both functions, programs **`images/qsfp_counter_boot.pdi`**, then rescans the upstream bridge. The lights start with AMC. Cold power cycling restores the flash boot.
+The loader checks the V80 PCIe pair (`10ee:50b4/50b5`), removes both functions, programs **`images/qsfp_counter_boot.pdi`**, then rescans that PCI bus. The lights start with AMC. Cold power cycling restores the flash boot.
 
 ## Control the cage lights
 
@@ -41,7 +43,7 @@ The R5 drives active-high LEDs through PMC GPIO bank 1. In [src/qsfp_counter.c](
 
 ## AMR flow
 
-Vivado implements the V80 base. Vitis builds AMR 3.0.0 AMC firmware for its XSA. The R5 task checks the V80 identity, then updates the lights every 100 FreeRTOS ticks. The boot image skips flash autoload.
+Vivado implements the V80 base. Vitis builds AMR 3.0.0 AMC firmware for its XSA. The R5 task checks the V80 identity, then updates the lights every 20 FreeRTOS ticks at 1 kHz. The boot image skips flash autoload.
 
 The separate PL image is optional. With [AMI 3.0.0 installed](https://xilinx.github.io/amr-docs/docs/3.0.0/getting-started/install-prebuilt.html#step-2-install-ami-software-packages), verify `READY` and the UUID in `images/pair.txt` before loading it. Substitute the PF0 address shown by `ami_tool`.
 

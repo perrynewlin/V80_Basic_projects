@@ -61,7 +61,7 @@
 +    if( ( ullAmcInitStatus & AMC_CFG_EEPROM_INITIALISED ) &&
 +        ( TRUE == iSensorIsEnabledOrDisabled() ) )
 +    {
-+        PLL_INF( AMC_NAME, "V80 QSFP ACT counter, 100 ms per step\r\n" );
++        PLL_INF( AMC_NAME, "V80 QSFP ACT counter, 20 ms per step\r\n" );
 +        qsfp_counter_run();
 +    }
 +    PLL_WRN( AMC_NAME, "V80 identity unavailable, leaving LEDs alone\r\n" );

@@ -12,13 +12,18 @@ proc v80_cables {} {
     return $devices
 }
 
-proc v80_node {serial} {
-    set nodes [dict get [v80_cables] $serial]
+proc v80_node {serial {polls 50}} {
+    for {set i 0} {$i < $polls} {incr i} {
+        set devices [v80_cables]
+        if {[dict exists $devices $serial]} {break}
+        if {$i + 1 < $polls} {after 100}
+    }
+    set nodes [dict get $devices $serial]
     if {[llength $nodes] != 1} {error "Expected one XCV80 on cable $serial"}
     return [lindex $nodes 0]
 }
 
-proc select_target {serial pattern} {
+proc target_ids {serial pattern} {
     set ids {}
     foreach t [targets -target-properties] {
         if {![string match -nocase $pattern [dict get $t name]]} {continue}
@@ -28,6 +33,16 @@ proc select_target {serial pattern} {
              [string first "-$serial-14d2f093-" [dict get $t target_ctx]] >= 0)} {
             lappend ids [dict get $t target_id]
         }
+    }
+    return $ids
+}
+
+proc select_target {serial pattern} {
+    # XSDB can publish the DPC after it has already listed the XCV80.
+    for {set i 0} {$i < 50} {incr i} {
+        set ids [target_ids $serial $pattern]
+        if {[llength $ids]} {break}
+        after 100
     }
     if {[llength $ids] != 1} {error "Expected one $pattern target for cable $serial"}
     targets [lindex $ids 0]
@@ -68,7 +83,7 @@ proc load_counter {action serial slot} {
     for {set tries 0} {$tries < 100} {incr tries} {
         after 100
         if {[catch {
-            set node [v80_node $serial]
+            set node [v80_node $serial 1]
             set status [device status -jtag-target $node -slr 0 -hex jtag_status]
         }]} {continue}
         # Master SLR in JTAG mode with SBI enabled and idle.
